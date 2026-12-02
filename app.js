@@ -16,10 +16,12 @@
   ];
 
   var INCOME_CATEGORIES = [
-    { id: 'sublease', name: '分租收入', icon: '🏠', color: '--series-1' },
-    { id: 'profit_share', name: '分潤收入', icon: '🤝', color: '--series-2' },
-    { id: 'service', name: '服務收入', icon: '💼', color: '--series-3' },
-    { id: 'other_income', name: '其他', icon: '🔖', color: '--series-8' }
+    { id: 'sublease', name: '空間出租', short: '空間出租', icon: '🏠', color: '--series-1' },
+    { id: 'profit_share', name: '團隊分潤', short: '團隊分潤', icon: '🤝', color: '--series-2' },
+    { id: 'service', name: '本人服務收入', short: '本人服務', icon: '💼', color: '--series-3' },
+    { id: 'teaching', name: '教學收入', short: '教學', icon: '🎓', color: '--series-4' },
+    { id: 'product', name: '商品收入', short: '商品', icon: '🧴', color: '--series-5' },
+    { id: 'other_income', name: '其他', short: '其他', icon: '🔖', color: '--series-8' }
   ];
 
   var WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
@@ -1173,6 +1175,64 @@
     return '指定範圍：' + (document.getElementById('rankRangeFrom').value || '不限') + ' ~ ' + (document.getElementById('rankRangeTo').value || '不限');
   }
 
+  var INCOME_SOURCE_ORDER = ['service', 'profit_share', 'sublease', 'teaching', 'product', 'other_income'];
+
+  function computeIncomeBySource() {
+    var months = {};
+    transactions.forEach(function (t) {
+      if (t.type !== 'income') return;
+      if (typeof t.date !== 'string' || t.date.length < 7) return;
+      if (!txMatchesAccountFilter(t)) return;
+      if (rankScope !== 'all' && !rankMatchesScope(t)) return;
+      var m = t.date.slice(0, 7);
+      if (!months[m]) months[m] = { total: 0 };
+      var cat = INCOME_SOURCE_ORDER.indexOf(t.categoryId) !== -1 ? t.categoryId : 'other_income';
+      months[m][cat] = (months[m][cat] || 0) + t.amount;
+      months[m].total += t.amount;
+    });
+    return { months: months, keys: Object.keys(months).sort().reverse() };
+  }
+
+  var incomeSourceExpanded = false;
+  function renderIncomeSourceTable() {
+    var table = document.getElementById('incomeSourceTable');
+    var wrap = document.getElementById('incomeSourceMore');
+    var info = computeIncomeBySource();
+    wrap.innerHTML = '';
+    if (info.keys.length === 0) {
+      table.innerHTML = '<tr><td class="empty-state">還沒有收入資料</td></tr>';
+      return;
+    }
+    var PAGE = 12;
+    var shown = incomeSourceExpanded ? info.keys : info.keys.slice(0, PAGE);
+    var html = '<thead><tr><th>月份</th>';
+    INCOME_SOURCE_ORDER.forEach(function (id) { html += '<th>' + findCategory('income', id).short + '</th>'; });
+    html += '<th>合計</th></tr></thead><tbody>';
+    shown.forEach(function (m) {
+      var row = info.months[m];
+      html += '<tr><td>' + m.slice(2).replace('-', '/') + '</td>';
+      INCOME_SOURCE_ORDER.forEach(function (id) {
+        html += '<td>' + (row[id] ? formatMoney(row[id]) : '—') + '</td>';
+      });
+      html += '<td>' + formatMoney(row.total) + '</td></tr>';
+    });
+    html += '</tbody>';
+    table.innerHTML = html;
+    if (info.keys.length > PAGE) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'report-trend-toggle';
+      btn.textContent = incomeSourceExpanded
+        ? '收合，只顯示最近 ' + PAGE + ' 個月'
+        : '顯示全部 ' + info.keys.length + ' 個月（目前顯示最近 ' + PAGE + ' 個月）';
+      btn.addEventListener('click', function () {
+        incomeSourceExpanded = !incomeSourceExpanded;
+        renderIncomeSourceTable();
+      });
+      wrap.appendChild(btn);
+    }
+  }
+
   function renderMonthlyTrend() {
     var titleEl = document.getElementById('monthlyTrendTitle');
     if (titleEl) titleEl.textContent = '各月統計（' + currentScopeLabel() + '）';
@@ -1385,6 +1445,7 @@
       if (t.type !== rankType) return false;
       if (typeof t.date !== 'string' || t.date.length < 7) return false;
       if (!txMatchesAccountFilter(t)) return false;
+      if (rankScope !== 'all' && !rankMatchesScope(t)) return false;
       if (selectedCat && t.categoryId !== selectedCat) return false;
       return true;
     });
@@ -1486,12 +1547,16 @@
       updateRankScopeInputsVisibility();
       renderRanking();
       renderMonthlyTrend();
+      renderItemMonthTable();
+      renderIncomeSourceTable();
     });
   });
 
   function rescopeChanged() {
     renderRanking();
     renderMonthlyTrend();
+    renderItemMonthTable();
+    renderIncomeSourceTable();
   }
   rankMonthInput.addEventListener('change', rescopeChanged);
   rankRangeFrom.addEventListener('change', rescopeChanged);
@@ -1793,6 +1858,21 @@
     }
     lines.push('');
 
+    lines.push('■ 每月收入來源（依分類加總；' + currentScopeLabel() + '）');
+    var srcInfo = computeIncomeBySource();
+    if (srcInfo.keys.length === 0) {
+      lines.push('（還沒有收入資料）');
+    } else {
+      srcInfo.keys.forEach(function (m) {
+        var row = srcInfo.months[m];
+        var parts = INCOME_SOURCE_ORDER.map(function (id) {
+          return findCategory('income', id).name + ' ' + formatMoney(row[id] || 0);
+        });
+        lines.push(m + '　' + parts.join('　') + '　合計 ' + formatMoney(row.total));
+      });
+    }
+    lines.push('');
+
     var rankTypeLabel = rankType === 'income' ? '收入' : '支出';
     var scopeLabel = currentScopeLabel();
     var selectedCat = rankCategorySelect.value;
@@ -1846,11 +1926,12 @@
     }
     lines.push('');
 
-    lines.push('■ 品項月趨勢表（' + rankTypeLabel + '｜' + catLabel + '，每月「筆數/金額」；固定顯示全部月份，不受時段篩選影響）');
+    lines.push('■ 品項月趨勢表（' + rankTypeLabel + '｜' + catLabel + '，每月「筆數/金額」；' + currentScopeLabel() + '）');
     var tableMatches = transactions.filter(function (t) {
       if (t.type !== rankType) return false;
       if (typeof t.date !== 'string' || t.date.length < 7) return false;
       if (!txMatchesAccountFilter(t)) return false;
+      if (rankScope !== 'all' && !rankMatchesScope(t)) return false;
       if (selectedCat && t.categoryId !== selectedCat) return false;
       return true;
     });
@@ -1971,10 +2052,49 @@
     e.target.value = '';
   });
 
+  var PRODUCT_NOTE_KEYS = ['增長液', '育髮精華', '唇油', '金箔', '精油', '睫毛膏', '膠原蛋白', '材料', '機器', '衣服', '帽子', '鞋子'];
+
+  function reclassifiedCategoryFor(t) {
+    if (t.type !== 'income') return null;
+    if (t.categoryId !== 'service' && t.categoryId !== 'other_income') return null;
+    var key = groupingKeyForNote(t.note);
+    if (key.indexOf('學費') !== -1 || key.indexOf('教學') !== -1) return 'teaching';
+    if (PRODUCT_NOTE_KEYS.indexOf(key) !== -1) return 'product';
+    return null;
+  }
+
+  document.getElementById('reclassifyIncomeBtn').addEventListener('click', function () {
+    var teaching = 0, product = 0, teachingAmt = 0, productAmt = 0;
+    transactions.forEach(function (t) {
+      var target = reclassifiedCategoryFor(t);
+      if (target === 'teaching') { teaching++; teachingAmt += t.amount; }
+      else if (target === 'product') { product++; productAmt += t.amount; }
+    });
+    if (teaching + product === 0) {
+      alert('目前沒有需要整理的收入，分類都已經是最新的。');
+      return;
+    }
+    var ok = confirm('將會改動：\n' +
+      '• 教學收入：' + teaching + ' 筆（共 ' + formatMoney(teachingAmt) + '）\n' +
+      '• 商品收入：' + product + ' 筆（共 ' + formatMoney(productAmt) + '）\n\n' +
+      '金額與日期都不會變，只是改分類。建議先匯出備份。確定要整理嗎？');
+    if (!ok) return;
+    transactions.forEach(function (t) {
+      var target = reclassifiedCategoryFor(t);
+      if (target) t.categoryId = target;
+    });
+    persist();
+    renderAll();
+    openReport();
+    alert('整理完成！');
+  });
+
   function openReport() {
     monthlyTrendExpanded = false;
+    incomeSourceExpanded = false;
     renderReportBalances();
     renderMonthlyTrend();
+    renderIncomeSourceTable();
     rankScope = 'all';
     rankScopeBtns.forEach(function (b) {
       var active = b.dataset.scope === 'all';

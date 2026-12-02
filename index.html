@@ -281,6 +281,8 @@
         <button class="save-btn backup-btn-secondary" id="importBackupBtn">📥 匯入備份</button>
       </div>
       <input type="file" id="importFileInput" accept="application/json" hidden>
+      <p class="backup-hint">舊資料的學費、教學、保養品等收入原本都歸在「本人服務收入」。按下面的按鈕，會先告訴你要改幾筆，確認後才會改成「教學收入」「商品收入」。建議先按上面「匯出備份」。</p>
+      <button class="save-btn backup-btn-secondary" id="reclassifyIncomeBtn">🔄 整理收入分類（教學／商品）</button>
     </section>
 
     <section class="report-section">
@@ -324,6 +326,15 @@
     </section>
 
     <section class="report-section">
+      <h3 class="report-section-title">每月收入來源（依分類加總）</h3>
+      <p class="backup-hint">每個月的本人服務、團隊分潤、空間出租、教學、商品收入金額加總，會跟著下方「項目排名」選的時段（累計至今／指定月份／指定範圍）。</p>
+      <div class="trend-table-scroll">
+        <table class="trend-table" id="incomeSourceTable"></table>
+      </div>
+      <div id="incomeSourceMore"></div>
+    </section>
+
+    <section class="report-section">
       <h3 class="report-section-title">項目排名</h3>
       <div class="stats-toggle" id="rankScopeToggle" role="tablist">
         <button class="stats-toggle-btn active" data-scope="all" role="tab" aria-selected="true">累計至今</button>
@@ -352,7 +363,7 @@
 
     <section class="report-section">
       <h3 class="report-section-title">品項月趨勢表</h3>
-      <p class="backup-hint">套用上面「項目排名」的支出/收入與分類設定，比較每個品項在各月份的筆數或金額。</p>
+      <p class="backup-hint">套用上面「項目排名」的支出/收入、分類與時段設定，比較每個品項在各月份的筆數或金額。</p>
       <div class="stats-toggle" id="itemTableMetricToggle" role="tablist">
         <button class="stats-toggle-btn active" data-metric="count" role="tab" aria-selected="true">筆數</button>
         <button class="stats-toggle-btn" data-metric="amount" role="tab" aria-selected="false">金額</button>
