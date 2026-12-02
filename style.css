@@ -610,6 +610,32 @@ input {
   margin: 12px 0;
 }
 
+.search-summary-line {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  margin: 4px 0 12px;
+}
+
+.search-sum-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--page-plane);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-sum-name { flex: 1; min-width: 0; font-weight: 600; }
+.search-sum-count { color: var(--text-muted); flex-shrink: 0; }
+.search-sum-amount { font-weight: 700; flex-shrink: 0; text-align: right; }
+.search-sum-amount.income { color: var(--good); }
+.search-sum-amount.expense { color: var(--critical); }
+
 .rank-scope-input {
   margin-bottom: 12px;
 }

@@ -1539,22 +1539,123 @@
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
 
     lastSearchResults = results;
+    renderSearchResults();
+  }
 
+  var searchView = 'detail';
+  var searchViewBtns = document.querySelectorAll('#searchViewToggle .stats-toggle-btn');
+  function setSearchView(view) {
+    searchView = view;
+    searchViewBtns.forEach(function (b) {
+      var active = b.dataset.view === view;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+  searchViewBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setSearchView(btn.dataset.view);
+      if (lastSearchResults.length > 0) renderSearchResults();
+    });
+  });
+
+  function summarizeSearchByItem(results) {
+    var map = {};
+    results.forEach(function (t) {
+      var name = t.type === 'transfer' ? '轉帳' : groupingKeyForNote(t.note);
+      var key = t.type + '|' + name;
+      if (!map[key]) map[key] = { name: name, type: t.type, count: 0, amount: 0 };
+      map[key].count++;
+      map[key].amount += t.amount;
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return b.amount - a.amount; });
+  }
+
+  function summarizeSearchByMonth(results) {
+    var map = {};
+    results.forEach(function (t) {
+      var m = t.date.slice(0, 7);
+      if (!map[m]) map[m] = { month: m, count: 0, income: 0, expense: 0, transfer: 0 };
+      map[m].count++;
+      if (t.type === 'income') map[m].income += t.amount;
+      else if (t.type === 'expense') map[m].expense += t.amount;
+      else map[m].transfer += t.amount;
+    });
+    return Object.keys(map).sort().reverse().map(function (k) { return map[k]; });
+  }
+
+  function searchTotals(results) {
+    var income = 0, expense = 0;
+    results.forEach(function (t) {
+      if (t.type === 'income') income += t.amount;
+      else if (t.type === 'expense') expense += t.amount;
+    });
+    return { income: income, expense: expense };
+  }
+
+  function renderSearchResults() {
+    var results = lastSearchResults;
     var container = document.getElementById('searchResults');
     var emptyEl = document.getElementById('searchEmpty');
     var copyBtn = document.getElementById('copySearchBtn');
+    var summaryLine = document.getElementById('searchSummaryLine');
     container.innerHTML = '';
     if (results.length === 0) {
       emptyEl.hidden = false;
       copyBtn.hidden = true;
+      summaryLine.hidden = true;
       return;
     }
     emptyEl.hidden = true;
     copyBtn.hidden = false;
-    copyBtn.textContent = '📋 複製這 ' + results.length + ' 筆搜尋結果';
-    results.slice(0, 200).forEach(function (t) {
-      container.appendChild(buildTxItemEl(t, { showDate: true, showAccountTag: accountFilter === 'all' }));
-    });
+    var viewLabel = searchView === 'item' ? '依品項彙總' : searchView === 'month' ? '依月份彙總' : '明細';
+    copyBtn.textContent = '📋 複製搜尋結果（' + viewLabel + '）';
+
+    var totals = searchTotals(results);
+    var parts = ['共 ' + results.length + ' 筆'];
+    if (totals.income > 0) parts.push('收入 +' + formatMoney(totals.income));
+    if (totals.expense > 0) parts.push('支出 -' + formatMoney(totals.expense));
+    summaryLine.textContent = parts.join('　');
+    summaryLine.hidden = false;
+
+    if (searchView === 'item') {
+      summarizeSearchByItem(results).forEach(function (r) {
+        var row = document.createElement('div');
+        row.className = 'search-sum-row';
+        var tag = searchType === 'all' && r.type !== 'transfer' ? (r.type === 'income' ? '收入｜' : '支出｜') : '';
+        var sign = r.type === 'income' ? '+' : r.type === 'expense' ? '-' : '';
+        row.innerHTML =
+          '<span class="search-sum-name"></span>' +
+          '<span class="search-sum-count">' + r.count + '筆</span>' +
+          '<span class="search-sum-amount ' + r.type + '">' + sign + formatMoney(r.amount) + '</span>';
+        row.firstChild.textContent = tag + r.name;
+        container.appendChild(row);
+      });
+    } else if (searchView === 'month') {
+      summarizeSearchByMonth(results).forEach(function (m) {
+        var row = document.createElement('div');
+        row.className = 'search-sum-row';
+        var amounts = '';
+        if (m.income > 0) amounts += '<span class="search-sum-amount income">+' + formatMoney(m.income) + '</span>';
+        if (m.expense > 0) amounts += '<span class="search-sum-amount expense">-' + formatMoney(m.expense) + '</span>';
+        if (m.income === 0 && m.expense === 0) amounts += '<span class="search-sum-amount">' + formatMoney(m.transfer) + '</span>';
+        row.innerHTML =
+          '<span class="search-sum-name">' + m.month.replace('-', '/') + '</span>' +
+          '<span class="search-sum-count">' + m.count + '筆</span>' + amounts;
+        container.appendChild(row);
+      });
+    } else {
+      results.slice(0, 200).forEach(function (t) {
+        container.appendChild(buildTxItemEl(t, { showDate: true, showAccountTag: accountFilter === 'all' }));
+      });
+      if (results.length > 200) {
+        var more = document.createElement('p');
+        more.className = 'backup-hint';
+        more.textContent = '只顯示最新 200 筆明細，其餘請改看「依品項彙總」或「依月份彙總」。';
+        container.appendChild(more);
+      }
+    }
   }
 
   document.getElementById('searchBtn').addEventListener('click', runSearch);
@@ -1564,18 +1665,38 @@
     lines.push('【Mood Lab 記帳本搜尋結果】');
     lines.push('產生時間：' + todayStr());
     lines.push('共 ' + lastSearchResults.length + ' 筆');
-    lines.push('');
     var total = 0;
-    lastSearchResults.forEach(function (t) {
-      if (t.type === 'transfer') {
-        lines.push(t.date + '　轉帳　' + ACCOUNT_NAMES[t.fromAccount] + '→' + ACCOUNT_NAMES[t.toAccount] + '　' + formatMoney(t.amount) + (t.note ? '　' + t.note : ''));
-      } else {
-        var cat = findCategory(t.type, t.categoryId);
-        var sign = t.type === 'income' ? '+' : '-';
-        lines.push(t.date + '　' + (t.type === 'income' ? '收入' : '支出') + '｜' + cat.name + '　' + ACCOUNT_NAMES[t.account] + '帳　' + sign + formatMoney(t.amount) + (t.note ? '　' + t.note : ''));
-        total += (t.type === 'income' ? t.amount : -t.amount);
-      }
-    });
+    if (searchView === 'item') {
+      lines.push('（依品項彙總）');
+      lines.push('');
+      summarizeSearchByItem(lastSearchResults).forEach(function (r) {
+        var typeLabel = r.type === 'income' ? '收入' : r.type === 'expense' ? '支出' : '轉帳';
+        lines.push(typeLabel + '｜' + r.name + '　' + r.count + '筆　' + formatMoney(r.amount));
+      });
+    } else if (searchView === 'month') {
+      lines.push('（依月份彙總）');
+      lines.push('');
+      summarizeSearchByMonth(lastSearchResults).forEach(function (m) {
+        var row = m.month + '　' + m.count + '筆';
+        if (m.income > 0) row += '　收入 +' + formatMoney(m.income);
+        if (m.expense > 0) row += '　支出 -' + formatMoney(m.expense);
+        if (m.transfer > 0) row += '　轉帳 ' + formatMoney(m.transfer);
+        lines.push(row);
+      });
+    } else {
+      lines.push('');
+      lastSearchResults.forEach(function (t) {
+        if (t.type === 'transfer') {
+          lines.push(t.date + '　轉帳　' + ACCOUNT_NAMES[t.fromAccount] + '→' + ACCOUNT_NAMES[t.toAccount] + '　' + formatMoney(t.amount) + (t.note ? '　' + t.note : ''));
+        } else {
+          var cat = findCategory(t.type, t.categoryId);
+          var sign = t.type === 'income' ? '+' : '-';
+          lines.push(t.date + '　' + (t.type === 'income' ? '收入' : '支出') + '｜' + cat.name + '　' + ACCOUNT_NAMES[t.account] + '帳　' + sign + formatMoney(t.amount) + (t.note ? '　' + t.note : ''));
+        }
+      });
+    }
+    var totals = searchTotals(lastSearchResults);
+    total = totals.income - totals.expense;
     lines.push('');
     lines.push('合計（不含轉帳）：' + formatMoney(total));
     var text = lines.join('\n');
@@ -1853,6 +1974,10 @@
     renderRanking();
     renderItemMonthTable();
     setSearchType('all');
+    setSearchView('detail');
+    lastSearchResults = [];
+    document.getElementById('searchSummaryLine').hidden = true;
+    document.getElementById('copySearchBtn').hidden = true;
     document.getElementById('searchKeyword').value = '';
     document.getElementById('searchAmountMin').value = '';
     document.getElementById('searchAmountMax').value = '';

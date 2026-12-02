@@ -306,9 +306,15 @@
         <input type="date" id="searchDateFrom" class="field-input">
         <input type="date" id="searchDateTo" class="field-input">
       </div>
+      <div class="stats-toggle" id="searchViewToggle" role="tablist">
+        <button class="stats-toggle-btn active" data-view="detail" role="tab" aria-selected="true">明細</button>
+        <button class="stats-toggle-btn" data-view="item" role="tab" aria-selected="false">依品項彙總</button>
+        <button class="stats-toggle-btn" data-view="month" role="tab" aria-selected="false">依月份彙總</button>
+      </div>
       <button class="save-btn report-search-btn" id="searchBtn">搜尋</button>
       <button class="save-btn backup-btn-secondary report-search-btn" id="copySearchBtn" hidden>📋 複製搜尋結果</button>
       <p class="empty-state" id="searchEmpty" hidden>沒有符合的記錄</p>
+      <p class="search-summary-line" id="searchSummaryLine" hidden></p>
       <div id="searchResults" class="tx-list"></div>
     </section>
 
