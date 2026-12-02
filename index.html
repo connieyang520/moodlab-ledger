@@ -291,6 +291,12 @@
 
     <section class="report-section">
       <h3 class="report-section-title">進階搜尋</h3>
+      <div class="stats-toggle" id="searchTypeToggle" role="tablist">
+        <button class="stats-toggle-btn active" data-stype="all" role="tab" aria-selected="true">全部</button>
+        <button class="stats-toggle-btn" data-stype="income" role="tab" aria-selected="false">收入</button>
+        <button class="stats-toggle-btn" data-stype="expense" role="tab" aria-selected="false">支出</button>
+        <button class="stats-toggle-btn" data-stype="transfer" role="tab" aria-selected="false">轉帳</button>
+      </div>
       <input type="text" id="searchKeyword" class="field-input" placeholder="關鍵字（分類、備註）">
       <div class="field-row">
         <input type="number" id="searchAmountMin" class="field-input" placeholder="最低金額">

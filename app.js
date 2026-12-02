@@ -1478,6 +1478,23 @@
   rankRangeTo.addEventListener('change', rescopeChanged);
 
   var lastSearchResults = [];
+  var searchType = 'all';
+
+  var searchTypeBtns = document.querySelectorAll('#searchTypeToggle .stats-toggle-btn');
+  function setSearchType(type) {
+    searchType = type;
+    searchTypeBtns.forEach(function (b) {
+      var active = b.dataset.stype === type;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+  searchTypeBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setSearchType(btn.dataset.stype);
+      runSearch();
+    });
+  });
 
   function runSearch() {
     var kw = document.getElementById('searchKeyword').value.trim().toLowerCase();
@@ -1488,6 +1505,7 @@
 
     var results = transactions.filter(function (t) {
       if (!txMatchesAccountFilter(t)) return false;
+      if (searchType !== 'all' && t.type !== searchType) return false;
       if (!isNaN(min) && t.amount < min) return false;
       if (!isNaN(max) && t.amount > max) return false;
       if (from && t.date < from) return false;
@@ -1809,6 +1827,7 @@
     populateRankCategorySelect();
     renderRanking();
     renderItemMonthTable();
+    setSearchType('all');
     document.getElementById('searchKeyword').value = '';
     document.getElementById('searchAmountMin').value = '';
     document.getElementById('searchAmountMax').value = '';
