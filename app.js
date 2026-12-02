@@ -1620,7 +1620,7 @@
   searchViewBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
       setSearchView(btn.dataset.view);
-      if (lastSearchResults.length > 0) renderSearchResults();
+      runSearch();
     });
   });
 
@@ -1650,6 +1650,32 @@
     return Object.keys(map).sort().reverse().map(function (k) { return map[k]; });
   }
 
+  function summarizeSearchMonthCategory(results) {
+    var colMap = {}, monthMap = {};
+    results.forEach(function (t) {
+      if (t.type === 'transfer') return;
+      var catId = t.categoryId;
+      if (t.type === 'income' && INCOME_SOURCE_ORDER.indexOf(catId) === -1) catId = 'other_income';
+      var colKey = t.type + '|' + catId;
+      if (!colMap[colKey]) {
+        var cat = findCategory(t.type, catId);
+        var order = t.type === 'income'
+          ? INCOME_SOURCE_ORDER.indexOf(catId)
+          : 100 + EXPENSE_CATEGORIES.map(function (c) { return c.id; }).indexOf(catId);
+        var label = t.type === 'income' ? (cat.short || cat.name) : (searchType === 'all' ? cat.name + '（支）' : cat.name);
+        colMap[colKey] = { key: colKey, type: t.type, label: label, order: order };
+      }
+      var m = t.date.slice(0, 7);
+      if (!monthMap[m]) monthMap[m] = { month: m, cells: {}, income: 0, expense: 0 };
+      monthMap[m].cells[colKey] = (monthMap[m].cells[colKey] || 0) + t.amount;
+      if (t.type === 'income') monthMap[m].income += t.amount; else monthMap[m].expense += t.amount;
+    });
+    var cols = Object.keys(colMap).map(function (k) { return colMap[k]; })
+      .sort(function (a, b) { return a.order - b.order; });
+    var rows = Object.keys(monthMap).sort().reverse().map(function (k) { return monthMap[k]; });
+    return { cols: cols, rows: rows };
+  }
+
   function searchTotals(results) {
     var income = 0, expense = 0;
     results.forEach(function (t) {
@@ -1674,7 +1700,7 @@
     }
     emptyEl.hidden = true;
     copyBtn.hidden = false;
-    var viewLabel = searchView === 'item' ? '依品項彙總' : searchView === 'month' ? '依月份彙總' : '明細';
+    var viewLabel = searchView === 'item' ? '依品項彙總' : searchView === 'month' ? '依月份彙總' : searchView === 'monthcat' ? '依月份×分類' : '明細';
     copyBtn.textContent = '📋 複製搜尋結果（' + viewLabel + '）';
 
     var totals = searchTotals(results);
@@ -1697,6 +1723,27 @@
         row.firstChild.textContent = tag + r.name;
         container.appendChild(row);
       });
+    } else if (searchView === 'monthcat') {
+      var mc = summarizeSearchMonthCategory(results);
+      var hasInc = mc.rows.some(function (r) { return r.income > 0; });
+      var hasExp = mc.rows.some(function (r) { return r.expense > 0; });
+      var html = '<thead><tr><th>月份</th>';
+      mc.cols.forEach(function (c) { html += '<th>' + c.label + '</th>'; });
+      if (hasInc) html += '<th>收入合計</th>';
+      if (hasExp) html += '<th>支出合計</th>';
+      html += '</tr></thead><tbody>';
+      mc.rows.forEach(function (r) {
+        html += '<tr><td>' + r.month.slice(2).replace('-', '/') + '</td>';
+        mc.cols.forEach(function (c) { html += '<td>' + (r.cells[c.key] ? formatMoney(r.cells[c.key]) : '—') + '</td>'; });
+        if (hasInc) html += '<td>' + formatMoney(r.income) + '</td>';
+        if (hasExp) html += '<td>' + formatMoney(r.expense) + '</td>';
+        html += '</tr>';
+      });
+      html += '</tbody>';
+      var wrapEl = document.createElement('div');
+      wrapEl.className = 'trend-table-scroll';
+      wrapEl.innerHTML = '<table class="trend-table">' + html + '</table>';
+      container.appendChild(wrapEl);
     } else if (searchView === 'month') {
       summarizeSearchByMonth(results).forEach(function (m) {
         var row = document.createElement('div');
@@ -1755,6 +1802,17 @@
       lines.push('');
       lines.push('■ 依月份');
       pushMonthLines();
+    } else if (searchView === 'monthcat') {
+      lines.push('（依月份×分類彙總，金額）');
+      lines.push('');
+      var mcCopy = summarizeSearchMonthCategory(lastSearchResults);
+      mcCopy.rows.forEach(function (r) {
+        var parts = mcCopy.cols.map(function (c) { return c.label + ' ' + formatMoney(r.cells[c.key] || 0); });
+        var row = r.month + '　' + parts.join('　');
+        if (r.income > 0) row += '　收入合計 ' + formatMoney(r.income);
+        if (r.expense > 0) row += '　支出合計 ' + formatMoney(r.expense);
+        lines.push(row);
+      });
     } else if (searchView === 'item') {
       lines.push('（依品項彙總）');
       lines.push('');
