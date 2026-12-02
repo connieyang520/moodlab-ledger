@@ -346,7 +346,11 @@
 
     <section class="report-section">
       <h3 class="report-section-title">品項月趨勢表</h3>
-      <p class="backup-hint">套用上面「項目排名」的支出/收入與分類設定，比較每個品項在各月份的筆數。</p>
+      <p class="backup-hint">套用上面「項目排名」的支出/收入與分類設定，比較每個品項在各月份的筆數或金額。</p>
+      <div class="stats-toggle" id="itemTableMetricToggle" role="tablist">
+        <button class="stats-toggle-btn active" data-metric="count" role="tab" aria-selected="true">筆數</button>
+        <button class="stats-toggle-btn" data-metric="amount" role="tab" aria-selected="false">金額</button>
+      </div>
       <div class="trend-table-scroll">
         <table class="trend-table" id="itemMonthTable"></table>
       </div>

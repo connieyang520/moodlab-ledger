@@ -1355,6 +1355,20 @@
     });
   }
 
+  var itemTableMetric = 'count';
+  var itemTableMetricBtns = document.querySelectorAll('#itemTableMetricToggle .stats-toggle-btn');
+  itemTableMetricBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      itemTableMetric = btn.dataset.metric;
+      itemTableMetricBtns.forEach(function (b) {
+        var active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      renderItemMonthTable();
+    });
+  });
+
   function renderItemMonthTable() {
     var table = document.getElementById('itemMonthTable');
     try {
@@ -1394,17 +1408,23 @@
     matches.forEach(function (t) { monthSet[t.date.slice(0, 7)] = true; });
     var months = Object.keys(monthSet).sort();
 
-    var counts = {};
+    var byAmount = itemTableMetric === 'amount';
+    var cells = {};
     var rowTotals = {};
     var monthTotals = {};
+    var grandTotal = 0;
     matches.forEach(function (t) {
       var key = rowKeyFor(t);
       var month = t.date.slice(0, 7);
-      counts[key] = counts[key] || {};
-      counts[key][month] = (counts[key][month] || 0) + 1;
-      rowTotals[key] = (rowTotals[key] || 0) + 1;
-      monthTotals[month] = (monthTotals[month] || 0) + 1;
+      var v = byAmount ? t.amount : 1;
+      cells[key] = cells[key] || {};
+      cells[key][month] = (cells[key][month] || 0) + v;
+      rowTotals[key] = (rowTotals[key] || 0) + v;
+      monthTotals[month] = (monthTotals[month] || 0) + v;
+      grandTotal += v;
     });
+
+    function fmt(v) { return byAmount ? formatMoney(v) : String(v); }
 
     var rowKeys = Object.keys(rowTotals).sort(function (a, b) { return rowTotals[b] - rowTotals[a]; });
 
@@ -1414,14 +1434,14 @@
     rowKeys.forEach(function (key) {
       html += '<tr><td>' + rowLabelFor(key) + '</td>';
       months.forEach(function (m) {
-        var c = (counts[key] && counts[key][m]) || 0;
-        html += '<td>' + (c || '—') + '</td>';
+        var c = (cells[key] && cells[key][m]) || 0;
+        html += '<td>' + (c ? fmt(c) : '—') + '</td>';
       });
-      html += '<td>' + rowTotals[key] + '</td></tr>';
+      html += '<td>' + fmt(rowTotals[key]) + '</td></tr>';
     });
     html += '</tbody><tfoot><tr><td>合計</td>';
-    months.forEach(function (m) { html += '<td>' + (monthTotals[m] || 0) + '</td>'; });
-    html += '<td>' + matches.length + '</td></tr></tfoot>';
+    months.forEach(function (m) { html += '<td>' + fmt(monthTotals[m] || 0) + '</td>'; });
+    html += '<td>' + fmt(grandTotal) + '</td></tr></tfoot>';
 
     table.innerHTML = html;
   }
@@ -1690,7 +1710,7 @@
     }
     lines.push('');
 
-    lines.push('■ 品項月趨勢表（' + rankTypeLabel + '｜' + catLabel + '，筆數；固定顯示全部月份，不受時段篩選影響）');
+    lines.push('■ 品項月趨勢表（' + rankTypeLabel + '｜' + catLabel + '，每月「筆數/金額」；固定顯示全部月份，不受時段篩選影響）');
     var tableMatches = transactions.filter(function (t) {
       if (t.type !== rankType) return false;
       if (typeof t.date !== 'string' || t.date.length < 7) return false;
@@ -1712,21 +1732,26 @@
       tableMatches.forEach(function (t) { tMonthSet[t.date.slice(0, 7)] = true; });
       var tMonths = Object.keys(tMonthSet).sort();
 
-      var tCounts = {}, tRowTotals = {};
+      var tCounts = {}, tAmounts = {}, tRowTotals = {}, tRowAmounts = {};
       tableMatches.forEach(function (t) {
         var key = tRowKeyFor(t);
         var month = t.date.slice(0, 7);
         tCounts[key] = tCounts[key] || {};
+        tAmounts[key] = tAmounts[key] || {};
         tCounts[key][month] = (tCounts[key][month] || 0) + 1;
+        tAmounts[key][month] = (tAmounts[key][month] || 0) + t.amount;
         tRowTotals[key] = (tRowTotals[key] || 0) + 1;
+        tRowAmounts[key] = (tRowAmounts[key] || 0) + t.amount;
       });
-      var tRowKeys = Object.keys(tRowTotals).sort(function (a, b) { return tRowTotals[b] - tRowTotals[a]; });
+      var tRowKeys = Object.keys(tRowTotals).sort(function (a, b) { return tRowAmounts[b] - tRowAmounts[a]; });
 
       tRowKeys.forEach(function (key) {
         var parts = tMonths.map(function (m) {
-          return m + '=' + ((tCounts[key] && tCounts[key][m]) || 0);
+          var c = (tCounts[key] && tCounts[key][m]) || 0;
+          var a = (tAmounts[key] && tAmounts[key][m]) || 0;
+          return m + '=' + c + '筆/' + formatMoney(a);
         });
-        lines.push(tRowLabelFor(key) + '：' + parts.join('、') + '　合計=' + tRowTotals[key]);
+        lines.push(tRowLabelFor(key) + '：' + parts.join('、') + '　合計=' + tRowTotals[key] + '筆/' + formatMoney(tRowAmounts[key]));
       });
     }
 
