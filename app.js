@@ -1666,16 +1666,13 @@
     lines.push('產生時間：' + todayStr());
     lines.push('共 ' + lastSearchResults.length + ' 筆');
     var total = 0;
-    if (searchView === 'item') {
-      lines.push('（依品項彙總）');
-      lines.push('');
+    function pushItemLines() {
       summarizeSearchByItem(lastSearchResults).forEach(function (r) {
         var typeLabel = r.type === 'income' ? '收入' : r.type === 'expense' ? '支出' : '轉帳';
         lines.push(typeLabel + '｜' + r.name + '　' + r.count + '筆　' + formatMoney(r.amount));
       });
-    } else if (searchView === 'month') {
-      lines.push('（依月份彙總）');
-      lines.push('');
+    }
+    function pushMonthLines() {
       summarizeSearchByMonth(lastSearchResults).forEach(function (m) {
         var row = m.month + '　' + m.count + '筆';
         if (m.income > 0) row += '　收入 +' + formatMoney(m.income);
@@ -1683,6 +1680,24 @@
         if (m.transfer > 0) row += '　轉帳 ' + formatMoney(m.transfer);
         lines.push(row);
       });
+    }
+    var tooManyForDetail = searchView === 'detail' && lastSearchResults.length > 300;
+    if (tooManyForDetail) {
+      lines.push('（筆數超過 300 筆，已自動改為「依品項」與「依月份」彙總，避免文字太長）');
+      lines.push('');
+      lines.push('■ 依品項');
+      pushItemLines();
+      lines.push('');
+      lines.push('■ 依月份');
+      pushMonthLines();
+    } else if (searchView === 'item') {
+      lines.push('（依品項彙總）');
+      lines.push('');
+      pushItemLines();
+    } else if (searchView === 'month') {
+      lines.push('（依月份彙總）');
+      lines.push('');
+      pushMonthLines();
     } else {
       lines.push('');
       lastSearchResults.forEach(function (t) {
